@@ -3,26 +3,21 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import cookieParser from "cookie-parser";
 
-import authRoutes from "./routes/authRoutes.js";
-import userRoutes from "./routes/userRoutes.js";
-import dataRoutes from "./routes/dataRoutes.js";
-import challengeRoutes from "./routes/challengeRoutes.js";
-import notificationRoutes from "./routes/notificationRoutes.js";
-import privacyRoutes from "./routes/privacyRoutes.js";
-import pdfRoutes from "./routes/pdfRoutes.js";
-import aiRoutes from "./routes/aiRoutes.js";
 import {
     checkOrigin,
     validateOriginConfig
 } from "./middleware/originMiddleware.js";
-import { startSessionCleanup } from "./utils/sessionCleanup.js";
-import db, { closeDatabase } from "./config/database.js";
+import {
+    assertSupabaseConfig,
+    supabaseRequest
+} from "./config/supabase.js";
+import { cleanupSupabaseChallengeData } from "./services/supabaseChallengeService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const trustedProxies = process.env.TRUST_PROXY;
+const useSupabaseBackend = process.env.STUDYFLOW_BACKEND === "supabase";
 
 if (trustedProxies) {
     if (trustedProxies.trim().toLowerCase() === "true") {
@@ -37,12 +32,9 @@ if (trustedProxies) {
     app.set("trust proxy", trustSetting);
 }
 
-// Security and request configuration
 app.disable("x-powered-by");
-
 app.use(cookieParser());
 
-// Security headers
 app.use((req, res, next) => {
     res.set({
         "X-Content-Type-Options": "nosniff",
@@ -55,39 +47,96 @@ app.use((req, res, next) => {
     if (process.env.NODE_ENV === "production") {
         res.set("Strict-Transport-Security", "max-age=31536000");
     }
-
     next();
 });
 
-// API routes
 const api = express.Router();
-
-// Protect API requests against cross-origin submissions
 api.use(checkOrigin);
 api.use(express.json({ limit: "30mb" }));
 
-api.get("/healthz", (req, res) => {
-    try {
-        db.prepare("SELECT 1").get();
-        return res.json({ status: "ok" });
-    } catch (error) {
-        console.error("Health check failed:", error.name || "DatabaseError");
-        return res.status(503).json({ status: "unavailable" });
-    }
-});
+if (useSupabaseBackend) {
+    // The Supabase mode does not import or initialize the SQLite database.
+    assertSupabaseConfig({ admin: true });
 
-api.use("/", authRoutes);
-api.use("/", userRoutes);
-api.use("/", dataRoutes);
-api.use("/", challengeRoutes);
-api.use("/", notificationRoutes);
-api.use("/", privacyRoutes);
-api.use("/", pdfRoutes);
-api.use("/", aiRoutes);
+    api.get("/healthz", async (req, res) => {
+        try {
+            await supabaseRequest("/rest/v1/profiles?select=id&limit=1", { admin: true });
+            return res.json({ status: "ok", backend: "supabase" });
+        } catch (error) {
+            console.error("Supabase health check failed:", error.name || "SupabaseError");
+            return res.status(503).json({ status: "unavailable", backend: "supabase" });
+        }
+    });
+
+    const { default: supabaseApiRoutes } = await import("./routes/supabaseApiRoutes.js");
+    api.use("/", supabaseApiRoutes);
+} else {
+    // Legacy local-development mode. This remains the default until the Supabase
+    // integration branch has passed its complete test and data-migration gates.
+    const [
+        { default: authRoutes },
+        { default: userRoutes },
+        { default: dataRoutes },
+        { default: challengeRoutes },
+        { default: notificationRoutes },
+        { default: privacyRoutes },
+        { default: pdfRoutes },
+        { default: aiRoutes },
+        { default: db, closeDatabase },
+        { startSessionCleanup }
+    ] = await Promise.all([
+        import("./routes/authRoutes.js"),
+        import("./routes/userRoutes.js"),
+        import("./routes/dataRoutes.js"),
+        import("./routes/challengeRoutes.js"),
+        import("./routes/notificationRoutes.js"),
+        import("./routes/privacyRoutes.js"),
+        import("./routes/pdfRoutes.js"),
+        import("./routes/aiRoutes.js"),
+        import("./config/database.js"),
+        import("./utils/sessionCleanup.js")
+    ]);
+
+    api.get("/healthz", (req, res) => {
+        try {
+            db.prepare("SELECT 1").get();
+            return res.json({ status: "ok", backend: "sqlite" });
+        } catch (error) {
+            console.error("Health check failed:", error.name || "DatabaseError");
+            return res.status(503).json({ status: "unavailable", backend: "sqlite" });
+        }
+    });
+
+    api.use("/", authRoutes);
+    api.use("/", userRoutes);
+    api.use("/", dataRoutes);
+    api.use("/", challengeRoutes);
+    api.use("/", notificationRoutes);
+    api.use("/", privacyRoutes);
+    api.use("/", pdfRoutes);
+    api.use("/", aiRoutes);
+
+    app.locals.closeDatabase = closeDatabase;
+    app.locals.cleanupTimer = startSessionCleanup();
+}
+
+let supabaseCleanupTimer = null;
+if (useSupabaseBackend) {
+    // Run once at startup, then hourly. The cleanup is best-effort and never
+    // blocks serving requests.
+    cleanupSupabaseChallengeData().catch(error => {
+        console.error("Supabase challenge cleanup failed:", error.name || "Error");
+    });
+    supabaseCleanupTimer = setInterval(() => {
+        cleanupSupabaseChallengeData().catch(error => {
+            console.error("Supabase challenge cleanup failed:", error.name || "Error");
+        });
+    }, 60 * 60 * 1000);
+    supabaseCleanupTimer.unref();
+}
 
 app.use("/api", api);
 
-// Frontend static files
 app.use(
     express.static(
         path.join(__dirname, "public"),
@@ -95,21 +144,16 @@ app.use(
     )
 );
 
-// Frontend fallback
 app.use((req, res) => {
-    res.sendFile(
-        path.join(__dirname, "public", "index.html")
-    );
+    res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-// Global error handler
 app.use((err, req, res, next) => {
     const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600
         ? err.status
         : 500;
 
     console.error("Request failed:", err.name || "Error", status);
-
     res.status(status).json({
         error: status === 413
             ? "Request is too large."
@@ -123,38 +167,34 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
 
 validateOriginConfig();
 
-// Start expired session cleanup
-const cleanupTimer = startSessionCleanup();
-
-// Start server
 const server = app.listen(PORT, () => {
-    console.log(`StudyFlow listening on port ${PORT}.`);
+    console.log(`STUDYFLOW listening on port ${PORT} using ${useSupabaseBackend ? "Supabase" : "SQLite"} backend.`);
 });
 
-// Graceful shutdown
 let isShuttingDown = false;
-
 function shutdown(signal) {
     if (isShuttingDown) return;
     isShuttingDown = true;
+    console.log(`${signal} received. Shutting down STUDYFLOW...`);
 
-    console.log(`${signal} received. Shutting down StudyFlow...`);
+    if (app.locals.cleanupTimer) clearInterval(app.locals.cleanupTimer);
+    if (supabaseCleanupTimer) clearInterval(supabaseCleanupTimer);
 
-    clearInterval(cleanupTimer);
-
-    server.close((error) => {
+    server.close(error => {
         try {
-            closeDatabase();
+            if (typeof app.locals.closeDatabase === "function") {
+                app.locals.closeDatabase();
+            }
         } catch (dbError) {
-            console.error("Database shutdown failed:", dbError);
+            console.error("Database shutdown failed:", dbError.name || "Error");
             process.exitCode = 1;
         }
 
         if (error) {
-            console.error("Server shutdown failed:", error);
+            console.error("Server shutdown failed:", error.name || "Error");
             process.exitCode = 1;
         } else {
-            console.log("StudyFlow server closed successfully.");
+            console.log("STUDYFLOW server closed successfully.");
         }
     });
 }
