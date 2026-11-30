@@ -4,7 +4,7 @@ Last repository review: 30 November 2026
 
 ## Current status
 
-**Not approved for public production deployment yet.** The `feature/supabase-runtime-migration` branch now contains a selectable Supabase runtime, Supabase Auth cookie/session handling, PostgREST-backed profile/data/consent/notification/challenge controllers, and additive schema migrations. The legacy SQLite runtime remains the default. The Supabase runtime has not yet passed CI or a live end-to-end smoke test, and existing SQLite account/data import is not implemented. Do not merge or deploy the Supabase runtime until those checks pass.
+**Not approved for public production deployment yet.** The `feature/supabase-runtime-migration` branch now contains a selectable Supabase runtime, Supabase Auth cookie/session handling, PostgREST-backed profile/data/consent/notification/challenge controllers, and additive schema migrations. The legacy SQLite runtime remains the default. The Supabase runtime CI has passed on Node.js 22 and 24 (automated tests and dependency audit). A live end-to-end smoke test has not yet been run, and existing SQLite account/data import is not implemented. Do not merge or deploy the Supabase runtime until live integration checks and the remaining release gates pass.
 
 ## Verified implementation
 
@@ -20,7 +20,7 @@ Last repository review: 30 November 2026
 
 ## Release blockers
 
-1. **Supabase runtime verification:** the branch includes new Supabase controllers and a selectable server mode, but it needs CI, live Auth signup/confirmation/login/refresh/logout tests, CRUD tests for every endpoint, cross-user isolation tests, challenge concurrency/replay tests, and production config verification. Existing SQLite account/data migration is not implemented. PBKDF2 hashes cannot be copied directly into Supabase Auth; use a verified password-reset/re-registration process and a separate tested data import.
+1. **Supabase runtime verification:** CI passed on Node.js 22 and 24, including automated tests and dependency audit. Still required: live Auth signup/confirmation/login/refresh/logout tests, CRUD tests for every endpoint, cross-user isolation tests, challenge concurrency/replay tests, and production config verification. Existing SQLite account/data migration is not implemented. PBKDF2 hashes cannot be copied directly into Supabase Auth; use a verified password-reset/re-registration process and a separate tested data import.
 2. **Student and child-user safeguards:** signup supports classes 7–12, but the application does not collect age or implement guardian verification/consent. Decide the intended eligibility with qualified counsel and implement the required safeguards before admitting minors in a public service.
 3. **Legal/operator details:** the privacy and terms pages are explicitly drafts. Supply the operator identity, service address, privacy/support contact, grievance contact where applicable, retention schedule, request process, and obtain qualified legal review.
 4. **AI provider approvals:** provider/category statuses are pending. Keep student prompts, images, and document content blocked until vendor terms, processing locations, retention/training settings, and user disclosures have been reviewed and approved.
@@ -37,8 +37,8 @@ The next engineering milestone is to run CI and complete authenticated Supabase 
 
 A release is ready for public deployment only when:
 
-- [ ] CI passes on supported Node.js versions.
-- [ ] Supabase runtime CI and live integration tests pass.
+- [x] CI passes on Node.js 22 and 24, including automated tests and dependency audit.
+- [ ] Live Supabase Auth, CRUD, cross-user isolation, and challenge integration tests pass.
 - [x] Initial Supabase/Postgres schema migrations applied and committed.
 - [x] Supabase Auth, profile, study-record, consent, notification and challenge route implementations added on feature branch.
 - [ ] Existing SQLite account/data import strategy implemented and verified.
