@@ -10,6 +10,7 @@ import {
 
 export const AUTH_COOKIE_ACCESS = "studyflow_access";
 export const AUTH_COOKIE_REFRESH = "studyflow_refresh";
+export const AUTH_COOKIE_PERSIST = "studyflow_persist";
 export const AUTH_SESSION_DAYS = 14;
 export const CORE_SERVICE_CONSENT_VERSION = "2026-11-19-v1";
 
@@ -39,12 +40,21 @@ export function setSupabaseSessionCookies(res, req, session, persistent = true) 
 
     res.cookie(AUTH_COOKIE_ACCESS, session.access_token, accessOptions);
     res.cookie(AUTH_COOKIE_REFRESH, session.refresh_token, refreshOptions);
+    if (persistent) {
+        res.cookie(AUTH_COOKIE_PERSIST, "1", {
+            ...base,
+            maxAge: AUTH_SESSION_DAYS * 86400000
+        });
+    } else {
+        res.cookie(AUTH_COOKIE_PERSIST, "0", base);
+    }
 }
 
 export function clearSupabaseSessionCookies(res, req) {
     const base = cookieBase(req);
     res.clearCookie(AUTH_COOKIE_ACCESS, base);
     res.clearCookie(AUTH_COOKIE_REFRESH, base);
+    res.clearCookie(AUTH_COOKIE_PERSIST, base);
 }
 
 export function safeSupabaseUser(authUser, profile) {
@@ -184,7 +194,12 @@ export async function resolveSupabaseSession(req, res) {
             const session = await supabaseAuth.refreshSession(refreshToken);
             accessToken = session.access_token;
             authUser = await supabaseAuth.getUser(accessToken);
-            setSupabaseSessionCookies(res, req, session, true);
+            setSupabaseSessionCookies(
+                res,
+                req,
+                session,
+                req.cookies?.[AUTH_COOKIE_PERSIST] === "1"
+            );
         } catch {
             clearSupabaseSessionCookies(res, req);
             return null;
