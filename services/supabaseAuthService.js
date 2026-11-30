@@ -29,13 +29,15 @@ export function setSupabaseSessionCookies(res, req, session, persistent = true) 
     }
 
     const base = cookieBase(req);
-    res.cookie(AUTH_COOKIE_ACCESS, session.access_token, {
-        ...base,
-        maxAge: Math.max(60, Number(session.expires_in) || 3600) * 1000
-    });
-
+    const accessOptions = { ...base };
     const refreshOptions = { ...base };
-    if (persistent) refreshOptions.maxAge = AUTH_SESSION_DAYS * 86400000;
+
+    if (persistent) {
+        accessOptions.maxAge = Math.max(60, Number(session.expires_in) || 3600) * 1000;
+        refreshOptions.maxAge = AUTH_SESSION_DAYS * 86400000;
+    }
+
+    res.cookie(AUTH_COOKIE_ACCESS, session.access_token, accessOptions);
     res.cookie(AUTH_COOKIE_REFRESH, session.refresh_token, refreshOptions);
 }
 
