@@ -1,6 +1,6 @@
 # STUDYFLOW — Installation Guide
 
-STUDYFLOW is a student productivity web application built with Node.js, Express, SQLite, and a responsive vanilla JavaScript frontend. This guide explains how to download, install, run, and test the project locally.
+STUDYFLOW is a student productivity web application built with Node.js, Express, Supabase Auth/PostgreSQL, and a responsive vanilla JavaScript frontend. The legacy SQLite mode remains available for local development while the Supabase runtime migration is tested.
 
 ## 1. Prerequisites
 
@@ -62,7 +62,11 @@ The application uses these environment variables:
 | `NODE_ENV` | `development` | Runtime environment |
 | `APP_ORIGIN` | `http://localhost:3000` | Expected browser origin |
 | `TRUST_PROXY` | Empty | Optional trusted proxy configuration |
-| `STUDYFLOW_DB_PATH` | `data/studyflow.db` | SQLite database path |
+| `STUDYFLOW_BACKEND` | `sqlite` or `supabase` | Selects the runtime backend |
+| `SUPABASE_URL` | Project URL | Required for Supabase mode |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable key | Required for Supabase mode |
+| `SUPABASE_SECRET_KEY` | Server-only secret key | Required for Supabase mode; never expose in browser code |
+| `STUDYFLOW_DB_PATH` | `data/studyflow.db` | Legacy SQLite database path |
 
 **Important:** Node.js does not automatically load a `.env` file. To run with values from that file, use Node's environment-file option:
 
@@ -94,13 +98,17 @@ Keep the terminal running while using the application. To stop the server, press
 
 ## 6. Database setup
 
-STUDYFLOW uses SQLite through `better-sqlite3`. The database and required tables are initialized by the application. By default, the database is stored at:
+### Supabase mode (cloud backend)
 
-```text
-data/studyflow.db
-```
+The Supabase runtime is selected with `STUDYFLOW_BACKEND=supabase`. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` in the server environment. The secret key is server-only and must never be placed in frontend code, committed to Git, or exposed in client-side environment variables.
 
-The database contains local account, session, study-record, and challenge data. Keep a backup before deleting or replacing it. The repository does not include your personal database.
+Supabase Auth manages passwords and sessions; PostgreSQL stores profiles, study records, consent, challenge history, and notifications. Row Level Security scopes user-owned records. Challenge question sets are stored in a server-only table and accessed by the Express server using the server-only key.
+
+The migration does not automatically import existing SQLite accounts or their PBKDF2 password hashes. Existing users will need to create/verify Supabase Auth accounts; an explicit user-data import process must be completed before retiring any existing SQLite data. Do not delete the SQLite database until a verified export/import and restore test has been completed.
+
+### Legacy SQLite mode
+
+The legacy local mode uses SQLite through `better-sqlite3`. It remains the default when `STUDYFLOW_BACKEND` is unset or set to `sqlite`. Its default database path is `data/studyflow.db`. This mode is retained for local development and regression tests.
 
 ## 7. Run the automated tests
 
