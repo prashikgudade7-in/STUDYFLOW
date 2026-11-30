@@ -211,9 +211,15 @@ export async function resolveSupabaseSession(req, res) {
                 session,
                 req.cookies?.[AUTH_COOKIE_PERSIST] === "1"
             );
-        } catch {
-            clearSupabaseSessionCookies(res, req);
-            return null;
+        } catch (error) {
+            if (
+                error instanceof SupabaseRequestError &&
+                [400, 401, 403].includes(error.status)
+            ) {
+                clearSupabaseSessionCookies(res, req);
+                return null;
+            }
+            throw error;
         }
     }
 
