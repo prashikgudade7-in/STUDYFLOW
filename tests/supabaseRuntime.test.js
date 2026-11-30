@@ -17,6 +17,8 @@ const {
     signInWithSupabase,
     signUpWithSupabase
 } = await import("../services/supabaseAuthService.js");
+const { default: supabaseApiRoutes } = await import("../routes/supabaseApiRoutes.js");
+assert.ok(supabaseApiRoutes);
 
 test("Supabase request uses the server-only key for privileged requests", async () => {
     const originalFetch = globalThis.fetch;
