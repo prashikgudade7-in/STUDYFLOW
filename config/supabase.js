@@ -106,8 +106,8 @@ export const supabaseAuth = Object.freeze({
     getUser: (accessToken) =>
         supabaseRequest("/auth/v1/user", { accessToken }),
 
-    signOut: (accessToken) =>
-        supabaseRequest("/auth/v1/logout", {
+    signOut: (accessToken, scope = "local") =>
+        supabaseRequest(`/auth/v1/logout?scope=${encodeURIComponent(scope)}`, {
             method: "POST",
             accessToken
         })
