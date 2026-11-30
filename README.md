@@ -1,172 +1,141 @@
-# STUDYFLOW
+# STUDYFLOW — Installation Guide
 
-## AI-POWERED STUDY MANAGEMENT WEB APPLICATION
+STUDYFLOW is a student productivity web application built with Node.js, Express, SQLite, and a responsive vanilla JavaScript frontend. This guide explains how to download, install, run, and test the project locally.
 
-StudyFlow is a challenge prototype for local demonstration. It combines a Node.js/Express backend, SQLite persistence, and a responsive vanilla JavaScript frontend to provide accounts, study records, challenges, notifications, PDF text extraction, privacy controls, and an approval-gated AI assistant interface.
+## 1. Prerequisites
 
-## Project overview
+Install the following:
 
-StudyFlow is designed to give a student a local dashboard for organizing study activity and completing timed challenges.
+- **Node.js 20 or newer** (npm is included with Node.js).
+- **Git** (recommended for cloning the repository).
+- **Visual Studio Code** or another code editor.
+- A modern web browser.
 
-### Problem statement
+Verify your installation in a terminal:
 
-Students can benefit from a single interface for study records, daily activity, challenge progress, and notifications.
+```bash
+node --version
+npm --version
+git --version
+```
 
-### Proposed solution
+## 2. Download the project
 
-The prototype provides browser-based study-management workflows backed by a local SQLite database and API routes.
+Clone the repository:
 
-### Project objectives
+```bash
+git clone https://github.com/prashikgudade7-in/STUDYFLOW.git
+cd STUDYFLOW
+```
 
-- Provide personal account and session workflows.
-- Persist study records and challenge outcomes.
-- Support local PDF text extraction.
-- Provide privacy, consent, export, and account-deletion controls.
-- Keep AI provider credentials and student-data AI requests separated and gated.
+Alternatively, open the repository on GitHub, choose **Code → Download ZIP**, extract the archive, and open the extracted `STUDYFLOW` folder in VS Code.
 
-### Target users
+## 3. Install dependencies
 
-Students, project evaluators, and developers running the prototype locally.
-
-## Key features
-
-- Registration, login, logout, and session handling.
-- Personal dashboard and study records.
-- Daily and leaderboard-style challenge features.
-- Notifications and notification preferences.
-- PDF text extraction.
-- Account data export and deletion.
-- Privacy notice, terms, and cookie notice pages.
-- Optional AI provider connection testing and approval-gated AI requests.
-
-## Technology stack
-
-- Node.js 20+
-- Express 5
-- SQLite via better-sqlite3
-- HTML, CSS, and vanilla JavaScript
-- Node test runner
-- pdf-parse
-
-## Architecture
-
-See [System Architecture](docs/SYSTEM_ARCHITECTURE.md) for frontend, backend, database, authentication, and AI details.
-
-## Installation requirements
-
-- Node.js 20 or newer.
-- npm.
-- A local browser and terminal.
-
-## Installation
+Open **Terminal → New Terminal** in VS Code and run:
 
 ```bash
 npm install
 ```
 
-## Environment setup
+This installs the packages declared in `package.json`, including Express, better-sqlite3, express-rate-limit, and pdf-parse.
 
-Copy the template:
+## 4. Configure environment variables (optional)
 
-```bash
-copy .env.example .env
+The project includes an `.env.example` template. Copy it if you want to use it as a reference:
+
+**Windows PowerShell**
+```powershell
+Copy-Item .env.example .env
 ```
 
-Available variables:
+**macOS / Linux**
+```bash
+cp .env.example .env
+```
 
-| Variable | Default | Purpose |
+The application uses these environment variables:
+
+| Variable | Default / example | Purpose |
 |---|---|---|
-| `PORT` | `3000` | HTTP listening port |
-| `NODE_ENV` | not set | Set to `test` or `production` only for the relevant run |
-| `APP_ORIGIN` | `http://localhost:3000` | Allowed local browser origin |
-| `TRUST_PROXY` | empty | Exact trusted proxy address/CIDR or hop count |
-| `STUDYFLOW_DB_PATH` | `data/studyflow.db` | SQLite database location |
+| `PORT` | `3000` | Local server port |
+| `NODE_ENV` | `development` | Runtime environment |
+| `APP_ORIGIN` | `http://localhost:3000` | Expected browser origin |
+| `TRUST_PROXY` | Empty | Optional trusted proxy configuration |
+| `STUDYFLOW_DB_PATH` | `data/studyflow.db` | SQLite database path |
 
-No API key is required for account, dashboard, challenge, notification, or PDF functionality.
-
-## Database initialization
-
-The server creates the SQLite database and schema automatically. It does not include or migrate a real user database.
-
-## Run locally
+**Important:** Node.js does not automatically load a `.env` file. To run with values from that file, use Node's environment-file option:
 
 ```bash
-npm start
+node --env-file=.env server.js
 ```
 
-Open `http://localhost:3000`.
+For a standard local run, the default settings work without creating a `.env` file. Do not commit real secrets or credentials.
 
-For development restart support:
+## 5. Start STUDYFLOW
+
+For development (automatically restarts when server files change):
 
 ```bash
 npm run dev
 ```
 
-## Testing
+For a normal run:
+
+```bash
+npm start
+```
+
+When the server starts, open:
+
+**http://localhost:3000**
+
+Keep the terminal running while using the application. To stop the server, press **Ctrl + C**.
+
+## 6. Database setup
+
+STUDYFLOW uses SQLite through `better-sqlite3`. The database and required tables are initialized by the application. By default, the database is stored at:
+
+```text
+data/studyflow.db
+```
+
+The database contains local account, session, study-record, and challenge data. Keep a backup before deleting or replacing it. The repository does not include your personal database.
+
+## 7. Run the automated tests
+
+Run the project's Node.js test suite:
 
 ```bash
 npm test
 ```
 
-Test results are recorded in [Testing Report](docs/TESTING_REPORT.md). Tests use temporary SQLite databases and fictional accounts.
+The tests use temporary test data; see `docs/TESTING_REPORT.md` for the project's testing notes.
 
-## Folder structure
+## 8. Troubleshooting
 
-```text
-STUDYFLOW_GITHUB_SUBMISSION/
-├── config/       Database initialization
-├── controllers/  Request handlers
-├── docs/         Project documentation
-├── middleware/   Authentication, origin, and rate limiting
-├── public/       Frontend and static pages
-├── routes/       Express route modules
-├── services/     Challenge, AI, notification, and privacy logic
-├── tests/        Node test suite
-├── utils/        Authentication and session utilities
-├── .env.example
-├── .gitignore
-├── package.json
-├── package-lock.json
-└── server.js
-```
+| Problem | What to try |
+|---|---|
+| `node` or `npm` is not recognized | Install Node.js 20+ and reopen the terminal. |
+| Port 3000 is already in use | Stop the other process or set a different `PORT` environment variable. |
+| Dependency installation fails | Check your internet connection, Node.js version, and npm output; then retry `npm install`. |
+| Native SQLite package fails to install | Use a supported Node.js 20+ release and retry `npm install`. |
+| Browser cannot connect | Confirm the server is running and visit `http://localhost:3000`. |
+| API requests return an origin error | Make sure the browser address matches `APP_ORIGIN` exactly, including the port. |
 
-## AI integration
+## 9. AI and privacy notes
 
-The AI interface supports OpenAI, Gemini, Claude, Azure OpenAI, Perplexity, DeepSeek, xAI Grok, Mistral, Cohere, and Meta Llama adapters. Provider API keys remain request-time browser values and are not stored in localStorage or SQLite.
+The AI interface includes multiple provider integrations. Provider connection tests and student-data AI requests are subject to the approval controls documented in `docs/AI_PROVIDER_APPROVAL_REGISTER.md`. A provider API key is not required for the core account, dashboard, challenge, notification, or PDF workflows.
 
-All providers and text, image, and document student-data categories are currently approval-gated. The backend blocks student-data AI requests until approvals are documented in [AI Provider Approval Register](docs/AI_PROVIDER_APPROVAL_REGISTER.md). Provider connection tests use a fixed non-student prompt.
+Review the project's privacy, security, and prototype documentation before using it with real student information. This repository is intended for local prototype demonstration and is not a ready-to-deploy public production service.
 
-## Prototype demonstration
+## Project documentation
 
-Follow [Prototype Demonstration Guide](docs/PROTOTYPE_DEMO_GUIDE.md).
+- `docs/SYSTEM_ARCHITECTURE.md` — application architecture.
+- `docs/PROTOTYPE_DEMO_GUIDE.md` — demonstration walkthrough.
+- `docs/TESTING_REPORT.md` — test notes.
+- `docs/SECURITY_DOCUMENTATION.md` — security considerations.
+- `docs/AI_PROVIDER_APPROVAL_REGISTER.md` — AI approval status.
 
-## Security considerations
-
-- Passwords use PBKDF2-HMAC-SHA256 with per-user salts.
-- Session tokens are random values stored by SHA-256 hash.
-- Cookies are HttpOnly and SameSite=Lax.
-- API mutations validate origin.
-- AI credentials are not committed or persisted.
-- Security and privacy limitations are documented in [Security Documentation](docs/SECURITY_DOCUMENTATION.md).
-
-## Known limitations
-
-- This repository is for local prototype demonstration, not public deployment.
-- AI student-data processing is currently blocked pending approval.
-- Email verification and password reset are not implemented.
-- The SQLite database is single-process local storage.
-- Legal notice pages are drafts requiring operator and legal review.
-
-## Future improvements
-
-- Add email verification and password recovery.
-- Complete AI provider and data-category reviews.
-- Add a durable or managed database for a future deployment.
-- Improve test coverage and browser automation.
-- Complete legal review and operator details.
-
-## Contributors
-
-PRASHIK GUDADE
-
-StudyFlow uses Node.js, Express, better-sqlite3, pdf-parse, and open-source frontend assets as documented in the project files.
+---
+**STUDYFLOW** — Plan smarter, learn consistently, and track your progress.
