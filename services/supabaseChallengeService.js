@@ -285,21 +285,6 @@ export async function submitSupabaseChallengeAttempt(user, attemptId, answers, t
         throw new ChallengeError(409, "Your class changed during this attempt. Start a new challenge.");
     }
 
-    const consumed = await supabaseRequest(`/rest/v1/challenge_sessions?${query({
-        attempt_id: `eq.${attemptId}`,
-        user_id: `eq.${user.id}`,
-        status: "eq.pending",
-        expires_at: `gt.${timestamp}`
-    })}`, {
-        method: "PATCH",
-        admin: true,
-        body: { status: "consumed", submitted_at: timestamp },
-        headers: { Prefer: "return=representation" }
-    });
-    if (!Array.isArray(consumed) || consumed.length !== 1) {
-        throw new ChallengeError(409, "This challenge attempt is no longer available.");
-    }
-
     const correct = answers.reduce(
         (count, answer, index) =>
             count + Number(answer !== null && answer === questions[index].correctIndex),
@@ -310,40 +295,42 @@ export async function submitSupabaseChallengeAttempt(user, attemptId, answers, t
         timestamp - Number(attempt.created_at)
     ));
 
-    if (attempt.official) {
-        try {
-            await supabaseRequest("/rest/v1/challenge_attempts", {
-                method: "POST",
-                admin: true,
-                body: {
-                    user_id: user.id,
-                    band: currentBand,
-                    day_key: dates.day,
-                    week_key: dates.week,
-                    month_key: dates.month,
-                    score: correct,
-                    correct,
-                    total: questions.length,
-                    elapsed,
-                    official: true,
-                    created_at: timestamp
-                },
-                headers: { Prefer: "return=minimal" }
-            });
-        } catch (error) {
-            if (error?.code === "23505") {
-                throw new ChallengeError(409, "Your official challenge for today has already been submitted.");
-            }
-            throw error;
-        }
-
-        await supabaseRequest("/rest/v1/challenge_daily_claims?on_conflict=user_id,day_key", {
+    // Consume the attempt and persist its official result in one database transaction.
+    // This prevents duplicate submissions and avoids losing a result if persistence fails.
+    let submission;
+    try {
+        submission = await supabaseRequest("/rest/v1/rpc/submit_studyflow_challenge_attempt", {
             method: "POST",
             admin: true,
-            body: { user_id: user.id, day_key: dates.day, claimed_at: timestamp },
-            headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }
+            body: {
+                p_attempt_id: attemptId,
+                p_user_id: user.id,
+                p_timestamp: timestamp,
+                p_day_key: dates.day,
+                p_week_key: dates.week,
+                p_month_key: dates.month,
+                p_band: currentBand,
+                p_correct: correct,
+                p_total: questions.length,
+                p_elapsed: elapsed,
+                p_official: Boolean(attempt.official)
+            }
         });
+    } catch (error) {
+        if (error?.code === "23505" || error?.code === "P0002") {
+            throw new ChallengeError(409, "This challenge attempt is no longer available.");
+        }
+        throw error;
+    }
 
+    if (!submission || submission.status !== "submitted") {
+        if (submission?.status === "expired") {
+            throw new ChallengeError(410, "This challenge attempt has expired.");
+        }
+        throw new ChallengeError(409, "This challenge attempt is no longer available.");
+    }
+
+    if (attempt.official) {
         try {
             await createSupabaseNotificationFromEvent({
                 userId: user.id,
