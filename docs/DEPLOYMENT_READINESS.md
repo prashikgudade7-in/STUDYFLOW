@@ -4,7 +4,7 @@ Last repository review: 30 November 2026
 
 ## Current status
 
-**Not approved for public production deployment yet.** The repository has a Node.js 20+ / Express 5 / SQLite implementation. A CI workflow has been added to run the test suite and dependency audit on Node.js 22 and 24. CI results must pass before a release is considered.
+**Not approved for public production deployment yet.** The application runtime remains Node.js 20+ / Express 5 / SQLite. An initial Supabase/Postgres schema migration has now been applied to the connected Supabase project and committed under `supabase/migrations/`. This is database foundation work only: the application controllers, authentication, and runtime queries still use SQLite. A CI workflow has been added to run the test suite and dependency audit on Node.js 22 and 24; CI results must pass before a release is considered.
 
 ## Verified implementation
 
@@ -20,7 +20,7 @@ Last repository review: 30 November 2026
 
 ## Release blockers
 
-1. **Database architecture decision:** the running repository still uses SQLite. The connected Supabase project currently contains only an empty `public.profiles` table; it does not yet contain the application schema, and this repository does not include an active Supabase database adapter. Do not claim that the app is running fully on Supabase. Complete and test the planned database migration before choosing a horizontally scalable deployment.
+1. **Supabase runtime migration:** core Postgres tables and ownership policies are staged, but the app still imports `better-sqlite3` throughout its controllers/services. Replace SQLite reads/writes, migrate authentication to Supabase Auth, add private challenge RPC/Edge Function logic, migrate file storage where needed, and add integration tests. Existing SQLite account/data migration is not implemented. Do not claim that the app is running fully on Supabase.
 2. **Student and child-user safeguards:** signup supports classes 7–12, but the application does not collect age or implement guardian verification/consent. Decide the intended eligibility with qualified counsel and implement the required safeguards before admitting minors in a public service.
 3. **Legal/operator details:** the privacy and terms pages are explicitly drafts. Supply the operator identity, service address, privacy/support contact, grievance contact where applicable, retention schedule, request process, and obtain qualified legal review.
 4. **AI provider approvals:** provider/category statuses are pending. Keep student prompts, images, and document content blocked until vendor terms, processing locations, retention/training settings, and user disclosures have been reviewed and approved.
@@ -31,14 +31,16 @@ Last repository review: 30 November 2026
 
 The current SQLite database is stored at `data/studyflow.db` by default. A hosting platform with an ephemeral filesystem will lose this data on restart/redeploy. If temporarily deploying the SQLite version, it requires a persistent volume and a single application instance; this introduces platform-specific availability and backup constraints. Do not attach a persistent volume or expose the app publicly until the operator has accepted those trade-offs and tested backup restoration.
 
-The preferred next engineering milestone is to finish the Supabase/Postgres migration with ownership-safe access controls and tests, then select a hosting platform compatible with the resulting architecture.
+The preferred next engineering milestone is to replace the SQLite runtime with Supabase Auth and Postgres access, then add protected challenge execution and Supabase Storage as needed. Select a hosting platform only after the runtime migration and tests pass.
 
 ## Release gate
 
 A release is ready for public deployment only when:
 
 - [ ] CI passes on supported Node.js versions.
-- [ ] Production database adapter and schema migrations are complete.
+- [ ] Supabase runtime adapter replaces all SQLite persistence and authentication.
+- [x] Initial Supabase/Postgres schema migration applied and committed.
+- [ ] Private challenge operations and all remaining data flows migrated and tested.
 - [ ] Database access/authorization tests pass for cross-user isolation.
 - [ ] Student eligibility and guardian controls are implemented as required.
 - [ ] Privacy notice, terms, retention and operational contacts are finalized and reviewed.
