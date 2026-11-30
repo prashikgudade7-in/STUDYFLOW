@@ -10,7 +10,9 @@ const {
     SupabaseRequestError
 } = await import("../config/supabase.js");
 const {
-    getOfficialChallengeDateKeys
+    getOfficialChallengeDateKeys,
+    CHALLENGE_DURATION_SECONDS,
+    CHALLENGE_ATTEMPT_TTL_SECONDS
 } = await import("../services/supabaseChallengeService.js");
 const {
     safeSupabaseUser,
@@ -74,6 +76,8 @@ test("official challenge day keys follow the Asia/Kolkata midnight boundary", ()
     assert.equal(getOfficialChallengeDateKeys(beforeMidnight).day, "2026-11-30");
     assert.equal(getOfficialChallengeDateKeys(atMidnight).day, "2026-12-01");
     assert.match(getOfficialChallengeDateKeys(atMidnight).week, /^\d{4}-W\d{2}$/);
+    assert.equal(CHALLENGE_DURATION_SECONDS, 120);
+    assert.equal(CHALLENGE_ATTEMPT_TTL_SECONDS, 120);
 });
 
 test("Supabase user response exposes only the application profile fields", () => {

@@ -4,7 +4,7 @@ import { questionBank } from "./challengeQuestionBank.js";
 import { createSupabaseNotificationFromEvent } from "./supabaseNotificationService.js";
 
 export const CHALLENGE_DURATION_SECONDS = 120;
-export const CHALLENGE_ATTEMPT_TTL_SECONDS = 180;
+export const CHALLENGE_ATTEMPT_TTL_SECONDS = CHALLENGE_DURATION_SECONDS;
 export const CHALLENGE_QUESTION_COUNT = 15;
 export const CHALLENGE_TIME_ZONE = "Asia/Kolkata";
 
