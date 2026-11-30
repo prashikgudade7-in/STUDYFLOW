@@ -34,6 +34,7 @@ export async function supabaseRequest(
         body,
         accessToken,
         admin = false,
+        returnMeta = false,
         headers: extraHeaders = {}
     } = {}
 ) {
@@ -80,7 +81,7 @@ export async function supabaseRequest(
         throw new SupabaseRequestError(response.status, message, code);
     }
 
-    return data;
+    return returnMeta ? { data, headers: response.headers } : data;
 }
 
 export const supabaseAuth = Object.freeze({
