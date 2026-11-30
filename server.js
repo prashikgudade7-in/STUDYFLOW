@@ -61,10 +61,10 @@ if (useSupabaseBackend) {
     api.get("/healthz", async (req, res) => {
         try {
             await supabaseRequest("/rest/v1/profiles?select=id&limit=1", { admin: true });
-            return res.json({ status: "ok", backend: "supabase" });
+            return res.json({ status: "ok" });
         } catch (error) {
             console.error("Supabase health check failed:", error.name || "SupabaseError");
-            return res.status(503).json({ status: "unavailable", backend: "supabase" });
+            return res.status(503).json({ status: "unavailable" });
         }
     });
 
@@ -100,10 +100,10 @@ if (useSupabaseBackend) {
     api.get("/healthz", (req, res) => {
         try {
             db.prepare("SELECT 1").get();
-            return res.json({ status: "ok", backend: "sqlite" });
+            return res.json({ status: "ok" });
         } catch (error) {
             console.error("Health check failed:", error.name || "DatabaseError");
-            return res.status(503).json({ status: "unavailable", backend: "sqlite" });
+            return res.status(503).json({ status: "unavailable" });
         }
     });
 
