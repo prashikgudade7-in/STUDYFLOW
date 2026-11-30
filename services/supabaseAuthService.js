@@ -112,7 +112,12 @@ export async function signUpWithSupabase({
         timezone: "Asia/Kolkata"
     });
 
-    const authUser = authResult?.user;
+    const authUser = authResult?.user || (authResult?.id ? authResult : null);
+    const session = authResult?.session || (
+        authResult?.access_token && authResult?.refresh_token
+            ? authResult
+            : null
+    );
     if (!authUser?.id) {
         throw new SupabaseRequestError(502, "Supabase did not create the account.", "SIGNUP_FAILED");
     }
@@ -127,8 +132,8 @@ export async function signUpWithSupabase({
         await recordSupabaseConsent(authUser.id);
         return {
             user: safeSupabaseUser(authUser, profile),
-            session: authResult.session || null,
-            emailConfirmationRequired: !authResult.session
+            session,
+            emailConfirmationRequired: !session
         };
     } catch (error) {
         try {
@@ -153,14 +158,20 @@ export async function signInWithSupabase(identifier, password) {
     }
 
     const result = await supabaseAuth.signInWithPassword(email, password);
-    if (!result?.user?.id || !result?.session) {
+    const authUser = result?.user || null;
+    const session = result?.session || (
+        result?.access_token && result?.refresh_token
+            ? result
+            : null
+    );
+    if (!authUser?.id || !session) {
         throw new SupabaseRequestError(401, "Email/username or password is incorrect.", "INVALID_CREDENTIALS");
     }
 
-    let profile = await getProfileById(result.user.id);
+    let profile = await getProfileById(authUser.id);
     if (!profile) {
-        const metadata = result.user.user_metadata || {};
-        profile = await upsertAuthProfile(result.user, {
+        const metadata = authUser.user_metadata || {};
+        profile = await upsertAuthProfile(authUser, {
             display_name: String(metadata.display_name || "").slice(0, 80),
             username: String(metadata.username || "").slice(0, 30),
             standard: String(metadata.standard || ""),
@@ -168,7 +179,7 @@ export async function signInWithSupabase(identifier, password) {
         });
     }
 
-    return { user: safeSupabaseUser(result.user, profile), session: result.session };
+    return { user: safeSupabaseUser(authUser, profile), session };
 }
 
 export async function resolveSupabaseSession(req, res) {
