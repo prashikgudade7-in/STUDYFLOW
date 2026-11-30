@@ -344,15 +344,20 @@ export async function submitSupabaseChallengeAttempt(user, attemptId, answers, t
             headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }
         });
 
-        await createSupabaseNotificationFromEvent({
-            userId: user.id,
-            eventKey: `challenge:${attemptId}`,
-            type: "challenge",
-            title: "Your challenge result is ready",
-            message: `You scored ${correct} out of ${questions.length} in today's challenge.`,
-            actionUrl: "/#challenge",
-            createdAt: timestamp
-        });
+        try {
+            await createSupabaseNotificationFromEvent({
+                userId: user.id,
+                eventKey: `challenge:${attemptId}`,
+                type: "challenge",
+                title: "Your challenge result is ready",
+                message: `You scored ${correct} out of ${questions.length} in today's challenge.`,
+                actionUrl: "/#challenge",
+                createdAt: timestamp
+            });
+        } catch (error) {
+            // A notification failure must not hide a successfully persisted challenge result.
+            console.error("Supabase challenge notification failed:", error?.name || "Error");
+        }
     }
 
     return {
