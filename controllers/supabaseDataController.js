@@ -224,8 +224,14 @@ export async function deleteSupabaseAccount(req, res, next) {
     }
 
     try {
-        // Re-authenticate before the privileged Auth deletion request.
-        await supabaseAuth.signInWithPassword(req.user.email, password);
+        // Re-authenticate, revoke all refreshable sessions, then delete the Auth user.
+        const verifiedSession = await supabaseAuth.signInWithPassword(req.user.email, password);
+        if (!verifiedSession?.session?.access_token) {
+            return res.status(401).json({
+                error: "Password is incorrect or the account no longer exists."
+            });
+        }
+        await supabaseAuth.signOut(verifiedSession.session.access_token, "global");
         await deleteAuthUser(req.user.id);
         clearSupabaseSessionCookies(res, req);
         res.set("Cache-Control", "no-store");
