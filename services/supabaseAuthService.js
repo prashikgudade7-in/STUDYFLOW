@@ -1,14 +1,17 @@
 import {
     SupabaseRequestError,
     supabaseAuth,
+    supabaseRequest,
     findProfileByUsername,
     upsertAuthProfile,
-    getProfileById
+    getProfileById,
+    deleteAuthUser
 } from "../config/supabase.js";
 
 export const AUTH_COOKIE_ACCESS = "studyflow_access";
 export const AUTH_COOKIE_REFRESH = "studyflow_refresh";
 export const AUTH_SESSION_DAYS = 14;
+export const CORE_SERVICE_CONSENT_VERSION = "2026-11-19-v1";
 
 function cookieBase(req) {
     const configuredOrigin = process.env.APP_ORIGIN || "http://localhost:3000";
@@ -26,17 +29,13 @@ export function setSupabaseSessionCookies(res, req, session, persistent = true) 
     }
 
     const base = cookieBase(req);
-    const accessOptions = {
+    res.cookie(AUTH_COOKIE_ACCESS, session.access_token, {
         ...base,
         maxAge: Math.max(60, Number(session.expires_in) || 3600) * 1000
-    };
+    });
+
     const refreshOptions = { ...base };
-
-    if (persistent) {
-        refreshOptions.maxAge = AUTH_SESSION_DAYS * 86400000;
-    }
-
-    res.cookie(AUTH_COOKIE_ACCESS, session.access_token, accessOptions);
+    if (persistent) refreshOptions.maxAge = AUTH_SESSION_DAYS * 86400000;
     res.cookie(AUTH_COOKIE_REFRESH, session.refresh_token, refreshOptions);
 }
 
@@ -59,6 +58,23 @@ export function safeSupabaseUser(authUser, profile) {
         photo: profile.photo || "",
         timezone: profile.timezone || "Asia/Kolkata"
     };
+}
+
+export async function recordSupabaseConsent(userId, grantedAt = Math.floor(Date.now() / 1000)) {
+    await supabaseRequest(
+        "/rest/v1/privacy_consents?on_conflict=user_id,purpose,version",
+        {
+            method: "POST",
+            admin: true,
+            body: {
+                user_id: userId,
+                purpose: "core_service",
+                version: CORE_SERVICE_CONSENT_VERSION,
+                granted_at: grantedAt
+            },
+            headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }
+        }
+    );
 }
 
 export async function signUpWithSupabase({
@@ -89,18 +105,27 @@ export async function signUpWithSupabase({
         throw new SupabaseRequestError(502, "Supabase did not create the account.", "SIGNUP_FAILED");
     }
 
-    const profile = await upsertAuthProfile(authUser, {
-        display_name: name,
-        username,
-        standard,
-        board
-    });
-
-    return {
-        user: safeSupabaseUser(authUser, profile),
-        session: authResult.session || null,
-        emailConfirmationRequired: !authResult.session
-    };
+    try {
+        const profile = await upsertAuthProfile(authUser, {
+            display_name: name,
+            username,
+            standard,
+            board
+        });
+        await recordSupabaseConsent(authUser.id);
+        return {
+            user: safeSupabaseUser(authUser, profile),
+            session: authResult.session || null,
+            emailConfirmationRequired: !authResult.session
+        };
+    } catch (error) {
+        try {
+            await deleteAuthUser(authUser.id);
+        } catch {
+            // Keep the original provisioning error; do not log credentials or user payloads.
+        }
+        throw error;
+    }
 }
 
 export async function signInWithSupabase(identifier, password) {
@@ -110,7 +135,7 @@ export async function signInWithSupabase(identifier, password) {
     if (!email.includes("@")) {
         const profile = await findProfileByUsername(cleanIdentifier);
         if (!profile?.email) {
-            throw new SupabaseRequestError(400, "Email/username or password is incorrect.", "INVALID_CREDENTIALS");
+            throw new SupabaseRequestError(401, "Email/username or password is incorrect.", "INVALID_CREDENTIALS");
         }
         email = profile.email;
     }
@@ -141,7 +166,6 @@ export async function resolveSupabaseSession(req, res) {
     if (!accessToken && !refreshToken) return null;
 
     let authUser = null;
-    let refreshedSession = null;
 
     if (accessToken) {
         try {
@@ -155,10 +179,10 @@ export async function resolveSupabaseSession(req, res) {
 
     if (!authUser && refreshToken) {
         try {
-            refreshedSession = await supabaseAuth.refreshSession(refreshToken);
-            accessToken = refreshedSession.access_token;
+            const session = await supabaseAuth.refreshSession(refreshToken);
+            accessToken = session.access_token;
             authUser = await supabaseAuth.getUser(accessToken);
-            setSupabaseSessionCookies(res, req, refreshedSession, true);
+            setSupabaseSessionCookies(res, req, session, true);
         } catch {
             clearSupabaseSessionCookies(res, req);
             return null;
