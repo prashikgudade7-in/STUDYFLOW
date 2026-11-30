@@ -38,7 +38,7 @@ export async function acceptSupabasePrivacyConsent(req, res, next) {
     try {
         await supabaseRequest("/rest/v1/privacy_consents?on_conflict=user_id,purpose,version", {
             method: "POST",
-            accessToken: req.supabaseAccessToken,
+            admin: true,
             body: {
                 user_id: req.user.id,
                 purpose: "core_service",
