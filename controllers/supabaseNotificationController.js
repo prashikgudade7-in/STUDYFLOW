@@ -1,7 +1,7 @@
 import { supabaseRequest } from "../config/supabase.js";
 import {
     NOTIFICATION_PREFERENCES,
-    getSupabaseNotificationPreferences
+    getSupabaseNotificationPreferences as readSupabaseNotificationPreferences
 } from "../services/supabaseNotificationService.js";
 
 const PAGE_SIZE = 50;
@@ -243,7 +243,7 @@ export async function getSupabaseNotificationPreferences(req, res, next) {
     try {
         res.set("Cache-Control", "no-store");
         return res.json({
-            preferences: await getSupabaseNotificationPreferences(
+            preferences: await readSupabaseNotificationPreferences(
                 req.user.id,
                 req.supabaseAccessToken
             )
@@ -277,7 +277,7 @@ export async function updateSupabaseNotificationPreferences(req, res, next) {
         });
         return res.json({
             ok: true,
-            preferences: await getSupabaseNotificationPreferences(
+            preferences: await readSupabaseNotificationPreferences(
                 req.user.id,
                 req.supabaseAccessToken
             )
